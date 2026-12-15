@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TWSE Live Valuation & P/E Matrix</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#0b0f19',
+              card: '#111827',
+              elevated: '#182235',
+              border: '#1f2937',
+              accent: '#3b82f6',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Financial Terminal Styling & Tabular Numbers */
+    body {
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom Thin Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Subtle Flash Animations on Price Tick */
+    @keyframes flashUpTW {
+      0% { background-color: rgba(239, 68, 68, 0.35); }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDownTW {
+      0% { background-color: rgba(16, 185, 129, 0.35); }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashUpUS {
+      0% { background-color: rgba(16, 185, 129, 0.35); }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDownUS {
+      0% { background-color: rgba(239, 68, 68, 0.35); }
+      100% { background-color: transparent; }
+    }
+    .tick-flash-up-tw { animation: flashUpTW 0.55s ease-out; }
+    .tick-flash-down-tw { animation: flashDownTW 0.55s ease-out; }
+    .tick-flash-up-us { animation: flashUpUS 0.55s ease-out; }
+    .tick-flash-down-us { animation: flashDownUS 0.55s ease-out; }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1f2937;
+      height: 6px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #3b82f6;
+      border: 2px solid #93c5fd;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0f19] text-slate-100 selection:bg-blue-500/30">
+
+  <!-- TOP HEADER BAR -->
+  <header class="sticky top-0 z-30 bg-[#111827]/95 backdrop-blur border-b border-[#1f2937] px-4 py-2.5">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Brand & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">TWSE Live Valuation &amp; P/E Matrix</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              Nov 2026 Anchor
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Simulated real-time tick stream anchored to Nov 2026 TWSE baselines • All EPS fields &amp; prices are live-editable
+          </p>
+        </div>
+      </div>
+
+      <!-- Right: Simulation & Convention Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Market Status Badge & Play/Pause -->
+        <button id="toggleSimBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span id="statusText">MARKET OPEN / LIVE TICK</span>
+        </button>
+
+        <!-- Speed Selector -->
+        <div class="flex items-center bg-[#0b0f19] border border-[#1f2937] rounded-lg p-0.5 text-xs">
+          <button data-speed="1" class="speed-btn px-2.5 py-1 rounded-md font-mono font-semibold bg-blue-600 text-white transition cursor-pointer">1x</button>
+          <button data-speed="2" class="speed-btn px-2.5 py-1 rounded-md font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">2x</button>
+          <button data-speed="5" class="speed-btn px-2.5 py-1 rounded-md font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">5x</button>
+        </div>
+
+        <!-- Manual Step Tick Button -->
+        <button id="stepTickBtn" title="Advance 1 single price tick manually" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#182235] hover:bg-slate-700 text-slate-200 border border-[#1f2937] transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+          </svg>
+          <span>Tick Step</span>
+        </button>
+
+        <!-- Color Convention Toggle (TW Red=Up vs US Green=Up) -->
+        <button id="colorModeBtn" title="Toggle Taiwan (Red=Up) vs US (Green=Up) color convention" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#182235] hover:bg-slate-700 text-slate-200 border border-[#1f2937] transition cursor-pointer">
+          <span id="colorBadgeDot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+          <span id="colorModeLabel">TW Color (▲Red)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN DASHBOARD GRID -->
+  <main class="flex-1 max-w-[1920px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[270px_1fr] xl:grid-cols-[280px_1fr_440px] gap-4">
+
+    <!-- COLUMN 1: LEFT SIDEBAR (WATCHLIST) -->
+    <aside class="bg-[#111827] border border-[#1f2937] rounded-xl flex flex-col overflow-hidden lg:h-[calc(100vh-88px)] lg:sticky lg:top-[72px]">
+      <!-- Watchlist Header & Add Button -->
+      <div class="p-3 border-b border-[#1f2937] flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">TWSE Watchlist</h2>
+          <p class="text-[11px] text-slate-500">Select equity to stream P/E</p>
+        </div>
+        <button id="openAddModalBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1 shadow-sm transition cursor-pointer">
+          <span>+ Add</span>
+        </button>
+      </div>
+
+      <!-- Search Filter -->
+      <div class="p-2.5 border-b border-[#1f2937]">
+        <div class="relative">
+          <svg class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input id="watchlistSearch" type="text" placeholder="Filter ticker or name..." class="w-full bg-[#0b0f19] border border-[#1f2937] focus:border-blue-500 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none transition" />
+        </div>
+      </div>
+
+      <!-- Scrollable Stock Items -->
+      <div id="watchlistContainer" class="flex-1 overflow-y-auto divide-y divide-[#1f2937]/70 max-h-[360px] lg:max-h-none">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Watchlist Footer Legend -->
+      <div class="p-2.5 bg-[#0b0f19]/60 border-t border-[#1f2937] text-[10px] text-slate-400 flex items-center justify-between">
+        <span>T-P/E: 2025 Actual</span>
+        <span>F-P/E: 2026 Forecast</span>
+      </div>
+    </aside>
+
+    <!-- COLUMN 2: CENTER COLUMN (UPPER TAIEX + LOWER SELECTED STOCK) -->
+    <section class="flex flex-col gap-4 min-w-0">
+
+      <!-- UPPER MIDDLE PANEL: DYNAMIC REAL-TIME TAIPEI INDEX (TAIEX) -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-4 flex flex-col justify-between shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-[11px] font-mono font-bold">TAIEX</span>
+              <h2 class="text-sm sm:text-base font-bold text-white">Taipei Weighted Index (加權指數)</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">Real-Time Benchmark Index Stream • Nov 2026 Session</p>
+          </div>
+
+          <!-- Live Index Readout -->
+          <div class="text-right">
+            <div id="taiexPrice" class="text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-white">40,122.35</div>
+            <div class="flex items-center justify-end gap-2 mt-0.5 text-xs font-semibold tabular-nums">
+              <span id="taiexChange" class="text-red-400">+148.20</span>
+              <span id="taiexPct" class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-400">+0.37%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Session Stats Bar -->
+        <div class="grid grid-cols-4 gap-2 bg-[#0b0f19] border border-[#1f2937] rounded-lg p-2 mb-3 text-xs">
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Prev Close</span>
+            <span id="taiexPrev" class="tabular-nums font-semibold text-slate-300">39,974.15</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Session High</span>
+            <span id="taiexHigh" class="tabular-nums font-semibold text-slate-200">40,185.00</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Session Low</span>
+            <span id="taiexLow" class="tabular-nums font-semibold text-slate-200">39,940.10</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Est. Turnover</span>
+            <span id="taiexVol" class="tabular-nums font-semibold text-cyan-400">NT$ 518.4B</span>
+          </div>
+        </div>
+
+        <!-- TAIEX Real-Time Canvas Chart -->
+        <div class="relative w-full h-[185px] sm:h-[205px] bg-[#0b0f19] border border-[#1f2937] rounded-lg overflow-hidden">
+          <canvas id="taiexCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <div id="taiexTooltip" class="pointer-events-none hidden absolute top-2 left-2 bg-[#111827]/95 border border-slate-700 rounded px-2.5 py-1 text-[11px] tabular-nums text-slate-200 shadow-lg"></div>
+        </div>
+      </div>
+
+      <!-- LOWER MIDDLE PANEL: DYNAMIC MOVEMENT OF SELECTED STOCK -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-4 flex-1 flex flex-col justify-between shadow-sm">
+        <!-- Stock Header & Live Price -->
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="selStockTicker" class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30 text-xs font-mono font-bold">DEMO</span>
+              <h2 id="selStockName" class="text-base sm:text-lg font-bold text-white">Example Stock (範例股)</h2>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Tick Step Size: <span id="selTickSize" class="font-mono text-slate-300">0.10</span> TWD • Base Anchor: <span id="selBasePrice" class="font-mono text-slate-300">20.00</span>
+            </p>
+          </div>
+
+          <div class="text-right">
+            <div id="selStockPriceBox" class="inline-block px-2 py-0.5 rounded-lg transition-colors">
+              <div id="selStockPrice" class="text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-white">20.00</div>
+            </div>
+            <div class="flex items-center justify-end gap-2 mt-0.5 text-xs font-semibold tabular-nums">
+              <span id="selStockChange">+0.00</span>
+              <span id="selStockPct" class="px-1.5 py-0.5 rounded">+0.00%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Session High/Low & Quick Valuation Summary -->
+        <div class="grid grid-cols-4 gap-2 bg-[#0b0f19] border border-[#1f2937] rounded-lg p-2 mb-3 text-xs">
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Open / Base</span>
+            <span id="selOpenPrice" class="tabular-nums font-semibold text-slate-300">20.00</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Session High</span>
+            <span id="selHighPrice" class="tabular-nums font-semibold text-slate-200">20.00</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">Session Low</span>
+            <span id="selLowPrice" class="tabular-nums font-semibold text-slate-200">20.00</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-slate-500 block">26F vs 25A P/E</span>
+            <span id="selPeDeltaSummary" class="tabular-nums font-semibold text-cyan-400">-6.00x (-60%)</span>
+          </div>
+        </div>
+
+        <!-- Selected Stock Real-Time Canvas Chart -->
+        <div class="relative w-full h-[200px] sm:h-[225px] bg-[#0b0f19] border border-[#1f2937] rounded-lg overflow-hidden mb-3">
+          <canvas id="stockCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <div id="stockTooltip" class="pointer-events-none hidden absolute top-2 left-2 bg-[#111827]/95 border border-slate-700 rounded px-2.5 py-1 text-[11px] tabular-nums text-slate-200 shadow-lg"></div>
+        </div>
+
+        <!-- Interactive Manual Price Override / Slider Control -->
+        <div class="bg-[#0b0f19] border border-[#1f2937] rounded-lg p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label for="manualPriceSlider" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+              </svg>
+              <span>Interactive Price Sandbox (Drag or Type to Test P/E)</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-slate-400">Set Price:</span>
+              <input id="manualPriceInput" type="number" step="any" class="w-24 bg-[#111827] border border-slate-700 focus:border-blue-500 rounded px-2 py-1 text-xs font-mono font-bold text-white text-right outline-none" />
+              <button id="resetPriceBtn" class="px-2 py-1 rounded bg-[#182235] hover:bg-slate-700 text-[11px] text-slate-300 border border-[#1f2937] transition cursor-pointer">Reset</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="sliderMinLabel" class="text-[11px] font-mono text-slate-500 tabular-nums">14.00</span>
+            <input id="manualPriceSlider" type="range" class="flex-1" />
+            <span id="sliderMaxLabel" class="text-[11px] font-mono text-slate-500 tabular-nums">26.00</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- COLUMN 3: RIGHT PANEL (DYNAMIC P/E VALUATION & SEQUENTIAL TICK MATRIX) -->
+    <section class="lg:col-span-2 xl:col-span-1 flex flex-col gap-4">
+
+      <!-- SECTION 1: TRAILING P/E (CURRENT PRICE ÷ FIXED 2025 ACTUAL EPS) -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-4 flex flex-col shadow-sm">
+        <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#1f2937]">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center justify-center">1</span>
+              <h3 class="text-sm font-bold text-white">2025 Actual P/E (Trailing)</h3>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Live Price ÷ Fixed 2025 Revealed EPS</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-mono">
+            Fixed 2025 EPS
+          </span>
+        </div>
+
+        <!-- Live Formula Equation Card -->
+        <div class="bg-[#0b0f19] border border-[#1f2937] rounded-xl p-3 mb-3">
+          <div class="grid grid-cols-[1fr_auto_1fr_auto_1.1fr] items-center gap-1.5 text-center">
+            <!-- Live Price -->
+            <div class="bg-[#111827] border border-[#1f2937] rounded-lg p-2">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Live Price</span>
+              <span id="eq2025Price" class="text-sm sm:text-base font-bold tabular-nums text-white">20.00</span>
+            </div>
+
+            <span class="text-slate-500 font-bold text-base">÷</span>
+
+            <!-- Editable Fixed 2025 EPS -->
+            <div class="bg-[#111827] border border-amber-500/40 rounded-lg p-1.5">
+              <label for="eps2025Input" class="text-[10px] uppercase tracking-wider text-amber-400 block cursor-pointer">2025 EPS ✎</label>
+              <input id="eps2025Input" type="number" step="0.01" class="w-full bg-transparent text-center text-sm sm:text-base font-bold tabular-nums text-amber-300 outline-none focus:bg-slate-800/70 rounded" />
+            </div>
+
+            <span class="text-slate-500 font-bold text-base">=</span>
+
+            <!-- Resulting 2025 P/E -->
+            <div class="bg-gradient-to-br from-amber-500/20 to-amber-600/5 border border-amber-500/40 rounded-lg p-2">
+              <span class="text-[10px] uppercase tracking-wider text-amber-300 block">2025 P/E</span>
+              <span id="eq2025PeResult" class="text-base sm:text-lg font-extrabold tabular-nums text-amber-400">10.00x</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sequential Price Tick Stream Divided by Fixed 2025 EPS -->
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sequential Price Tick Stream (÷ 2025 EPS)</span>
+          <span class="text-[10px] text-slate-500 font-mono">Auto-computed live</span>
+        </div>
+
+        <div class="bg-[#0b0f19] border border-[#1f2937] rounded-lg overflow-hidden">
+          <div class="grid grid-cols-4 px-3 py-1.5 bg-[#182235]/80 border-b border-[#1f2937] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <span>Tick Time</span>
+            <span class="text-right">Seq. Price</span>
+            <span class="text-right">÷ 2025 EPS</span>
+            <span class="text-right">2025 P/E</span>
+          </div>
+          <div id="trailingTickLog" class="divide-y divide-[#1f2937]/60 max-h-[156px] overflow-y-auto text-xs tabular-nums">
+            <!-- Populated dynamically with sequential ticks -->
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: FORWARD P/E (CURRENT PRICE ÷ FIXED 2026 FORECAST EPS) -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-4 flex-1 flex flex-col shadow-sm">
+        <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#1f2937]">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 text-xs font-bold flex items-center justify-center">2</span>
+              <h3 class="text-sm font-bold text-white">2026 Forecast P/E (Forward)</h3>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Live Price Range ÷ Projected 2026 EPS</p>
+          </div>
+
+          <!-- Forecast Scenario Presets -->
+          <div class="flex items-center gap-1 bg-[#0b0f19] border border-[#1f2937] rounded-lg p-0.5 text-[10px]">
+            <button data-scenario="bear" class="scenario-btn px-2 py-1 rounded text-slate-400 hover:text-white transition cursor-pointer" title="0.85x Consensus EPS">Bear</button>
+            <button data-scenario="base" class="scenario-btn px-2 py-1 rounded bg-cyan-600 text-white font-semibold transition cursor-pointer" title="Street Consensus 2026 EPS">Base</button>
+            <button data-scenario="bull" class="scenario-btn px-2 py-1 rounded text-slate-400 hover:text-white transition cursor-pointer" title="1.15x Consensus EPS">Bull</button>
+          </div>
+        </div>
+
+        <!-- Live Forward Formula Equation Card -->
+        <div class="bg-[#0b0f19] border border-[#1f2937] rounded-xl p-3 mb-3">
+          <div class="grid grid-cols-[1fr_auto_1fr_auto_1.1fr] items-center gap-1.5 text-center">
+            <!-- Live Price -->
+            <div class="bg-[#111827] border border-[#1f2937] rounded-lg p-2">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Live Price</span>
+              <span id="eq2026Price" class="text-sm sm:text-base font-bold tabular-nums text-white">20.00</span>
+            </div>
+
+            <span class="text-slate-500 font-bold text-base">÷</span>
+
+            <!-- Editable Fixed 2026 Forecast EPS -->
+            <div class="bg-[#111827] border border-cyan-500/40 rounded-lg p-1.5">
+              <label for="eps2026Input" class="text-[10px] uppercase tracking-wider text-cyan-400 block cursor-pointer">2026F EPS ✎</label>
+              <input id="eps2026Input" type="number" step="0.01" class="w-full bg-transparent text-center text-sm sm:text-base font-bold tabular-nums text-cyan-300 outline-none focus:bg-slate-800/70 rounded" />
+            </div>
+
+            <span class="text-slate-500 font-bold text-base">=</span>
+
+            <!-- Resulting 2026 Forward P/E -->
+            <div class="bg-gradient-to-br from-cyan-500/20 to-blue-600/10 border border-cyan-500/40 rounded-lg p-2">
+              <span class="text-[10px] uppercase tracking-wider text-cyan-300 block">2026F P/E</span>
+              <span id="eq2026PeResult" class="text-base sm:text-lg font-extrabold tabular-nums text-cyan-400">4.00x</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Price Range Evaluation Ladder (Surrounding Ticks ÷ Forecast EPS) -->
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Price Range Valuation Ladder</span>
+          <div class="flex items-center gap-1 text-[10px] text-slate-400">
+            <span>Step:</span>
+            <select id="ladderStepMultiplier" class="bg-[#0b0f19] border border-[#1f2937] rounded px-1.5 py-0.5 text-slate-200 font-mono outline-none cursor-pointer">
+              <option value="1">1x Tick</option>
+              <option value="2">2x Ticks</option>
+              <option value="5">5x Ticks</option>
+              <option value="10">10x Ticks</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-[#0b0f19] border border-[#1f2937] rounded-lg overflow-hidden flex-1 flex flex-col">
+          <div class="grid grid-cols-4 px-3 py-1.5 bg-[#182235]/80 border-b border-[#1f2937] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <span>Target Price</span>
+            <span class="text-right">vs Live</span>
+            <span class="text-right">2025 P/E</span>
+            <span class="text-right text-cyan-400">2026F P/E</span>
+          </div>
+          <div id="forwardRangeLadder" class="divide-y divide-[#1f2937]/60 overflow-y-auto flex-1 text-xs tabular-nums">
+            <!-- Populated dynamically with -5 to +5 price ticks -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ADD CUSTOM STOCK MODAL -->
+  <div id="addStockModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111827] border border-[#1f2937] rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#1f2937]">
+        <h3 class="text-base font-bold text-white">Add Custom TWSE Stock</h3>
+        <button id="closeAddModalBtn" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="addStockForm" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Ticker Symbol *</label>
+            <input id="newTicker" type="text" required placeholder="e.g. 3008" class="w-full bg-[#0b0f19] border border-[#1f2937] focus:border-blue-500 rounded-lg px-3 py-2 text-white font-mono outline-none" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Company Name *</label>
+            <input id="newName" type="text" required placeholder="e.g. Largan (大立光)" class="w-full bg-[#0b0f19] border border-[#1f2937] focus:border-blue-500 rounded-lg px-3 py-2 text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Current Price *</label>
+            <input id="newPrice" type="number" step="0.01" min="0.1" required placeholder="2500.00" class="w-full bg-[#0b0f19] border border-[#1f2937] focus:border-blue-500 rounded-lg px-3 py-2 text-white font-mono outline-none" />
+          </div>
+          <div>
+            <label class="block text-amber-400 mb-1 font-medium">2025 EPS *</label>
+            <input id="newEps2025" type="number" step="0.01" min="0.01" required placeholder="145.00" class="w-full bg-[#0b0f19] border border-[#1f2937] focus:border-amber-500 rounded-lg px-3 py-2 text-white font-mono outline-none" />
+          </div>
+          <div>
+            <label class="block text-cyan-400 mb-1 font-medium">2026F EPS *</label>
+            <input id="newEps2026" type="number" step="0.01" min="0.01" required placeholder="180.00" class="w-full bg-[#0b0f19] border border-[#1f2937] focus:border-cyan-500 rounded-lg px-3 py-2 text-white font-mono outline-none" />
+          </div>
+        </div>
+
+        <div id="modalErrorMsg" class="hidden text-red-400 text-[11px] bg-red-500/10 border border-red-500/20 rounded-lg p-2"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#1f2937]">
+          <button type="button" id="cancelAddModalBtn" class="px-3.5 py-2 rounded-lg bg-[#182235] hover:bg-slate-700 text-slate-300 font-medium cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-sm cursor-pointer">Add to Watchlist</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC -->
+  <script>
+    /**
+     * TWSE Live Valuation & P/E Matrix
+     * Self-contained real-time simulation & P/E evaluation engine.
+     */
+
+    // Helper: Get TWSE official tick size based on price tier
+    function getTwseTickSize(price) {
+      if (price < 10) return 0.01;
+      if (price < 50) return 0.05;
+      if (price < 100) return 0.10;
+      if (price < 500) return 0.50;
+      if (price < 1000) return 1.00;
+      return 5.00;
+    }
+
+    // Helper: Format currency/numbers cleanly
+    function formatNum(num, decimals = 2) {
+      return Number(num).toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function getTimeStr() {
+      const now = new Date();
+      return now.toTimeString().split(' ')[0];
+    }
+
+    // Initial Watchlist Dataset (Nov 2026 TWSE Baselines + User's Exact DEMO Stock)
+    const initialStocks = [
+      {
+        ticker: 'DEMO',
+        name: 'Example Stock (範例股)',
+        basePrice: 20.00,
+        price: 20.00,
+        high: 20.00,
+        low: 20.00,
+        eps2025: 2.00,
+        eps2026Base: 5.00,
+        eps2026: 5.00,
+        tickSize: 0.10, // Clean 0.10 sequential ticks for clear demonstration
+        history: [],
+        tickLog: []
+      },
+      {
+        ticker: '2330',
+        name: 'TSMC (台積電)',
+        basePrice: 2230.00,
+        price: 2230.00,
+        high: 2230.00,
+        low: 2230.00,
+        eps2025: 66.25,
+        eps2026Base: 110.63,
+        eps2026: 110.63,
+        tickSize: 5.00,
+        history: [],
+        tickLog: []
+      },
+      {
+        ticker: '2454',
+        name: 'MediaTek (聯發科)',
+        basePrice: 4050.00,
+        price: 4050.00,
+        high: 4050.00,
+        low: 4050.00,
+        eps2025: 112.50,
+        eps2026Base: 158.00,
+        eps2026: 158.00,
+        tickSize: 5.00,
+        history: [],
+        tickLog: []
+      },
+      {
+        ticker: '2317',
+        name: 'Hon Hai (鴻海)',
+        basePrice: 226.50,
+        price: 226.50,
+        high: 226.50,
+        low: 226.50,
+        eps2025: 11.40,
+        eps2026Base: 15.80,
+        eps2026: 15.80,
+        tickSize: 0.50,
+        history: [],
+        tickLog: []
+      },
+      {
+        ticker: '2308',
+        name: 'Delta Elec. (台達電)',
+        basePrice: 1085.00,
+        price: 1085.00,
+        high: 1085.00,
+        low: 1085.00,
+        eps2025: 36.80,
+        eps2026Base: 48.50,
+        eps2026: 48.50,
+        tickSize: 5.00,
+        history: [],
+        tickLog: []
+      },
+      {
+        ticker: '2382',
+        name: 'Quanta (廣達)',
+        basePrice: 282.50,
+        price: 282.50,
+        high: 282.50,
+        low: 282.50,
+        eps2025: 15.60,
+        eps2026Base: 20.40,
+        eps2026: 20.40,
+        tickSize: 0.50,
+        history: [],
+        tickLog: []
+      },
+      {
+        ticker: '2881',
+        name: 'Fubon Fin. (富邦金)',
+        basePrice: 143.50,
+        price: 143.50,
+        high: 143.50,
+        low: 143.50,
+        eps2025: 10.80,
+        eps2026Base: 12.10,
+        eps2026: 12.10,
+        tickSize: 0.50,
+        history: [],
+        tickLog: []
+      }
+    ];
+
+    // Global App State
+    const state = {
+      stocks: initialStocks,
+      selectedTicker: 'DEMO',
+      isRunning: true,
+      speed: 1,
+      twColorConvention: true, // true: Red = Up, Green = Down (Taiwan standard)
+      searchQuery: '',
+      ladderStepMultiplier: 1,
+      activeScenario: 'base',
+      taiex: {
+        prevClose: 39974.15,
+        value: 40122.35,
+        high: 40185.00,
+        low: 39940.10,
+        turnover: 518.4,
+        history: []
+      },
+      hoverTaiexIdx: null,
+      hoverStockIdx: null
+    };
+
+    // Seed historical data points so charts start full and smooth
+    function seedHistory() {
+      const now = Date.now();
+      // Seed TAIEX (45 points)
+      let tVal = 40040.00;
+      for (let i = 45; i >= 0; i--) {
+        const drift = (Math.random() - 0.47) * 28;
+        tVal = i === 0 ? state.taiex.value : Number((tVal + drift).toFixed(2));
+        state.taiex.history.push({
+          time: new Date(now - i * 1500).toTimeString().split(' ')[0],
+          value: tVal
+        });
+      }
+
+      // Seed each stock (35 points + initial tick log entries)
+      state.stocks.forEach(stock => {
+        let p = stock.basePrice - stock.tickSize * 2;
+        for (let i = 35; i >= 0; i--) {
+          if (i === 0) {
+            p = stock.basePrice;
+          } else {
+            const stepDir = Math.random() > 0.48 ? 1 : -1;
+            p = Math.max(stock.tickSize, Number((p + stepDir * stock.tickSize).toFixed(2)));
+          }
+          const timeStr = new Date(now - i * 1500).toTimeString().split(' ')[0];
+          stock.history.push({ time: timeStr, value: p });
+          if (i <= 7) {
+            stock.tickLog.unshift({
+              time: timeStr,
+              price: p,
+              dir: i === 0 ? 0 : (Math.random() > 0.5 ? 1 : -1)
+            });
+          }
+        }
+        stock.price = stock.basePrice;
+        stock.high = Math.max(...stock.history.map(h => h.value));
+        stock.low = Math.min(...stock.history.map(h => h.value));
+      });
+    }
+
+    // Color Helpers respecting Taiwan vs US convention
+    function getDirectionClasses(delta) {
+      if (delta > 0) {
+        return state.twColorConvention
+          ? { text: 'text-red-400', bg: 'bg-red-500/15 text-red-400', line: '#ef4444', fillTop: 'rgba(239, 68, 68, 0.25)', fillBot: 'rgba(239, 68, 68, 0.0)' }
+          : { text: 'text-emerald-400', bg: 'bg-emerald-500/15 text-emerald-400', line: '#10b981', fillTop: 'rgba(16, 185, 129, 0.25)', fillBot: 'rgba(16, 185, 129, 0.0)' };
+      } else if (delta < 0) {
+        return state.twColorConvention
+          ? { text: 'text-emerald-400', bg: 'bg-emerald-500/15 text-emerald-400', line: '#10b981', fillTop: 'rgba(16, 185, 129, 0.25)', fillBot: 'rgba(16, 185, 129, 0.0)' }
+          : { text: 'text-red-400', bg: 'bg-red-500/15 text-red-400', line: '#ef4444', fillTop: 'rgba(239, 68, 68, 0.25)', fillBot: 'rgba(239, 68, 68, 0.0)' };
+      }
+      return { text: 'text-slate-300', bg: 'bg-slate-700/40 text-slate-300', line: '#3b82f6', fillTop: 'rgba(59, 130, 246, 0.25)', fillBot: 'rgba(59, 130, 246, 0.0)' };
+    }
+
+    function getSelectedStock() {
+      return state.stocks.find(s => s.ticker === state.selectedTicker) || state.stocks[0];
+    }
+
+    // Render Watchlist Sidebar
+    function renderWatchlist() {
+      const container = document.getElementById('watchlistContainer');
+      const query = state.searchQuery.trim().toLowerCase();
+      const filtered = state.stocks.filter(s =>
+        s.ticker.toLowerCase().includes(query) || s.name.toLowerCase().includes(query)
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-500">No matching stocks found.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(stock => {
+        const isSelected = stock.ticker === state.selectedTicker;
+        const delta = Number((stock.price - stock.basePrice).toFixed(2));
+        const pct = ((delta / stock.basePrice) * 100).toFixed(2);
+        const sign = delta > 0 ? '+' : '';
+        const colors = getDirectionClasses(delta);
+        const pe2025 = (stock.price / stock.eps2025).toFixed(1);
+        const pe2026 = (stock.price / stock.eps2026).toFixed(1);
+
+        return `
+          <button onclick="selectStock('${stock.ticker}')"
+            class="w-full text-left px-3 py-2.5 transition flex items-center justify-between gap-2 cursor-pointer ${
+              isSelected ? 'bg-blue-600/15 border-l-2 border-l-blue-500' : 'hover:bg-[#182235]/70 border-l-2 border-l-transparent'
+            }">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono text-xs font-bold ${isSelected ? 'text-blue-400' : 'text-slate-200'}">${stock.ticker}</span>
+                <span class="text-xs text-slate-300 truncate">${stock.name}</span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-1 text-[10px] font-mono">
+                <span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300/90 border border-amber-500/20">25E: ${pe2025}x</span>
+                <span class="px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300/90 border border-cyan-500/20">26F: ${pe2026}x</span>
+              </div>
+            </div>
+            <div class="text-right shrink-0 tabular-nums">
+              <div class="text-xs font-bold text-white">${formatNum(stock.price, 2)}</div>
+              <div class="text-[11px] font-semibold ${colors.text}">${sign}${pct}%</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Update Upper Middle TAIEX Panel
+    function renderTaiexPanel() {
+      const t = state.taiex;
+      const delta = Number((t.value - t.prevClose).toFixed(2));
+      const pct = ((delta / t.prevClose) * 100).toFixed(2);
+      const sign = delta > 0 ? '+' : '';
+      const colors = getDirectionClasses(delta);
+
+      document.getElementById('taiexPrice').textContent = formatNum(t.value, 2);
+      const changeEl = document.getElementById('taiexChange');
+      changeEl.textContent = `${sign}${formatNum(delta, 2)}`;
+      changeEl.className = colors.text;
+
+      const pctEl = document.getElementById('taiexPct');
+      pctEl.textContent = `${sign}${pct}%`;
+      pctEl.className = `px-1.5 py-0.5 rounded ${colors.bg}`;
+
+      document.getElementById('taiexPrev').textContent = formatNum(t.prevClose, 2);
+      document.getElementById('taiexHigh').textContent = formatNum(t.high, 2);
+      document.getElementById('taiexLow').textContent = formatNum(t.low, 2);
+      document.getElementById('taiexVol').textContent = `NT$ ${t.turnover.toFixed(1)}B`;
+
+      drawChart('taiexCanvas', t.history, t.prevClose, colors, state.hoverTaiexIdx);
+    }
+
+    // Update Lower Middle Selected Stock Panel
+    function renderSelectedStockPanel(flashDir = 0) {
+      const stock = getSelectedStock();
+      const delta = Number((stock.price - stock.basePrice).toFixed(2));
+      const pct = ((delta / stock.basePrice) * 100).toFixed(2);
+      const sign = delta > 0 ? '+' : '';
+      const colors = getDirectionClasses(delta);
+
+      document.getElementById('selStockTicker').textContent = stock.ticker;
+      document.getElementById('selStockName').textContent = stock.name;
+      document.getElementById('selTickSize').textContent = stock.tickSize.toFixed(2);
+      document.getElementById('selBasePrice').textContent = formatNum(stock.basePrice, 2);
+
+      const priceEl = document.getElementById('selStockPrice');
+      priceEl.textContent = formatNum(stock.price, 2);
+
+      // Flash feedback on tick
+      if (flashDir !== 0) {
+        const box = document.getElementById('selStockPriceBox');
+        box.classList.remove('tick-flash-up-tw', 'tick-flash-down-tw', 'tick-flash-up-us', 'tick-flash-down-us');
+        void box.offsetWidth; // trigger reflow
+        if (flashDir > 0) {
+          box.classList.add(state.twColorConvention ? 'tick-flash-up-tw' : 'tick-flash-up-us');
+        } else {
+          box.classList.add(state.twColorConvention ? 'tick-flash-down-tw' : 'tick-flash-down-us');
+        }
+      }
+
+      const changeEl = document.getElementById('selStockChange');
+      changeEl.textContent = `${sign}${formatNum(delta, 2)}`;
+      changeEl.className = colors.text;
+
+      const pctEl = document.getElementById('selStockPct');
+      pctEl.textContent = `${sign}${pct}%`;
+      pctEl.className = `px-1.5 py-0.5 rounded ${colors.bg}`;
+
+      document.getElementById('selOpenPrice').textContent = formatNum(stock.basePrice, 2);
+      document.getElementById('selHighPrice').textContent = formatNum(stock.high, 2);
+      document.getElementById('selLowPrice').textContent = formatNum(stock.low, 2);
+
+      // P/E Compression summary (2026F vs 2025A)
+      const pe2025 = stock.price / stock.eps2025;
+      const pe2026 = stock.price / stock.eps2026;
+      const peDiff = pe2026 - pe2025;
+      const peDiffPct = ((peDiff / pe2025) * 100).toFixed(0);
+      const peSign = peDiff > 0 ? '+' : '';
+      document.getElementById('selPeDeltaSummary').textContent = `${peSign}${peDiff.toFixed(2)}x (${peSign}${peDiffPct}%)`;
+
+      // Update Sandbox Slider & Input bounds
+      const slider = document.getElementById('manualPriceSlider');
+      const minBound = Math.max(stock.tickSize, Number((stock.basePrice * 0.70).toFixed(2)));
+      const maxBound = Number((stock.basePrice * 1.30).toFixed(2));
+      slider.min = minBound;
+      slider.max = maxBound;
+      slider.step = stock.tickSize;
+      slider.value = stock.price;
+
+      document.getElementById('sliderMinLabel').textContent = formatNum(minBound, 2);
+      document.getElementById('sliderMaxLabel').textContent = formatNum(maxBound, 2);
+
+      const manualInput = document.getElementById('manualPriceInput');
+      if (document.activeElement !== manualInput) {
+        manualInput.value = stock.price.toFixed(2);
+      }
+
+      drawChart('stockCanvas', stock.history, stock.basePrice, colors, state.hoverStockIdx);
+    }
+
+    // Update Right Column: Dynamic P/E Valuation & Sequential Matrices
+    function renderValuationPanels() {
+      const stock = getSelectedStock();
+      const price = stock.price;
+      const eps25 = stock.eps2025;
+      const eps26 = stock.eps2026;
+
+      const pe25 = price / eps25;
+      const pe26 = price / eps26;
+
+      // 1. Trailing 2025 Formula Card
+      document.getElementById('eq2025Price').textContent = formatNum(price, 2);
+      const eps25Input = document.getElementById('eps2025Input');
+      if (document.activeElement !== eps25Input) {
+        eps25Input.value = eps25.toFixed(2);
+      }
+      document.getElementById('eq2025PeResult').textContent = `${pe25.toFixed(2)}x`;
+
+      // Sequential Price Tick Log (Current Price ÷ Fixed 2025 EPS)
+      const logContainer = document.getElementById('trailingTickLog');
+      logContainer.innerHTML = stock.tickLog.map((item, idx) => {
+        const rowPe = item.price / eps25;
+        const isLatest = idx === 0;
+        const dirColors = getDirectionClasses(item.dir);
+        const arrow = item.dir > 0 ? '▲' : (item.dir < 0 ? '▼' : '•');
+        return `
+          <div class="grid grid-cols-4 px-3 py-1.5 items-center ${
+            isLatest ? 'bg-amber-500/15 font-semibold border-l-2 border-l-amber-400' : 'hover:bg-[#182235]/50'
+          }">
+            <span class="text-slate-400 text-[11px]">${item.time}</span>
+            <span class="text-right font-bold ${isLatest ? 'text-white' : dirColors.text}">
+              <span class="text-[9px] mr-0.5">${arrow}</span>${formatNum(item.price, 2)}
+            </span>
+            <span class="text-right text-slate-400">÷ ${eps25.toFixed(2)}</span>
+            <span class="text-right font-bold ${isLatest ? 'text-amber-300' : 'text-slate-200'}">${rowPe.toFixed(2)}x</span>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Forward 2026 Formula Card
+      document.getElementById('eq2026Price').textContent = formatNum(price, 2);
+      const eps26Input = document.getElementById('eps2026Input');
+      if (document.activeElement !== eps26Input) {
+        eps26Input.value = eps26.toFixed(2);
+      }
+      document.getElementById('eq2026PeResult').textContent = `${pe26.toFixed(2)}x`;
+
+      // Price Range Valuation Ladder (-5 steps to +5 steps around current live price)
+      const stepSize = stock.tickSize * state.ladderStepMultiplier;
+      const ladderRows = [];
+      for (let offset = 5; offset >= -5; offset--) {
+        const candidatePrice = Math.max(stock.tickSize, Number((price + offset * stepSize).toFixed(2)));
+        const diffFromLive = candidatePrice - price;
+        const diffPct = ((diffFromLive / price) * 100).toFixed(1);
+        const rowPe25 = candidatePrice / eps25;
+        const rowPe26 = candidatePrice / eps26;
+        const isCurrent = offset === 0;
+
+        ladderRows.push(`
+          <div onclick="setManualPrice(${candidatePrice})" title="Click to set stock price to ${candidatePrice.toFixed(2)}"
+            class="grid grid-cols-4 px-3 py-1.5 items-center cursor-pointer transition ${
+              isCurrent
+                ? 'bg-cyan-500/20 border-l-2 border-l-cyan-400 font-bold'
+                : 'hover:bg-[#182235]/70'
+            }">
+            <span class="${isCurrent ? 'text-white' : 'text-slate-200'}">
+              ${formatNum(candidatePrice, 2)}
+              ${isCurrent ? '<span class="ml-1 text-[9px] px-1 py-0.2 rounded bg-cyan-500/30 text-cyan-200">NOW</span>' : ''}
+            </span>
+            <span class="text-right text-[11px] ${
+              isCurrent ? 'text-cyan-300' : (diffFromLive > 0 ? 'text-slate-400' : 'text-slate-500')
+            }">
+              ${isCurrent ? '0.0%' : `${diffFromLive > 0 ? '+' : ''}${diffPct}%`}
+            </span>
+            <span class="text-right text-amber-300/85">${rowPe25.toFixed(2)}x</span>
+            <span class="text-right font-bold ${isCurrent ? 'text-cyan-300 text-sm' : 'text-cyan-400'}">${rowPe26.toFixed(2)}x</span>
+          </div>
+        `);
+      }
+      document.getElementById('forwardRangeLadder').innerHTML = ladderRows.join('');
+    }
+
+    // Crisp Responsive HTML5 Canvas Chart Renderer
+    function drawChart(canvasId, points, baselineValue, colors, hoverIdx) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || points.length < 2) return;
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const width = rect.width;
+      const height = rect.height;
+      const padLeft = 12;
+      const padRight = 58;
+      const padTop = 16;
+      const padBottom = 22;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const values = points.map(p => p.value);
+      let minVal = Math.min(...values, baselineValue);
+      let maxVal = Math.max(...values, baselineValue);
+      const range = maxVal - minVal || 1;
+      minVal -= range * 0.12;
+      maxVal += range * 0.12;
+
+      const getX = idx => padLeft + (idx / (points.length - 1)) * plotW;
+      const getY = val => padTop + (1 - (val - minVal) / (maxVal - minVal)) * plotH;
+
+      // Horizontal Grid Lines & Right-Side Price Axis
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'left';
+
+      const gridSteps = 4;
+      for (let i = 0; i <= gridSteps; i++) {
+        const y = padTop + (i / gridSteps) * plotH;
+        const val = maxVal - (i / gridSteps) * (maxVal - minVal);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.stroke();
+
+        ctx.fillText(formatNum(val, val >= 1000 ? 0 : 2), width - padRight + 6, y + 3);
+      }
+
+      // Baseline Dashed Reference Line
+      const baseY = getY(baselineValue);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(padLeft, baseY);
+      ctx.lineTo(width - padRight, baseY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Gradient Area Fill
+      const grad = ctx.createLinearGradient(0, padTop, 0, height - padBottom);
+      grad.addColorStop(0, colors.fillTop);
+      grad.addColorStop(1, colors.fillBot);
+
+      ctx.beginPath();
+      ctx.moveTo(getX(0), height - padBottom);
+      points.forEach((pt, idx) => {
+        ctx.lineTo(getX(idx), getY(pt.value));
+      });
+      ctx.lineTo(getX(points.length - 1), height - padBottom);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Price Line Stroke
+      ctx.beginPath();
+      points.forEach((pt, idx) => {
+        const x = getX(idx);
+        const y = getY(pt.value);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = colors.line;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Pulsing Live Endpoint Dot
+      const lastX = getX(points.length - 1);
+      const lastY = getY(points[points.length - 1].value);
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = colors.line;
+      ctx.fill();
+      ctx.strokeStyle = '#0b0f19';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Hover Crosshair
+      if (hoverIdx !== null && points[hoverIdx]) {
+        const hx = getX(hoverIdx);
+        const hy = getY(points[hoverIdx].value);
+
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, padTop);
+        ctx.lineTo(hx, height - padBottom);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(padLeft, hy);
+        ctx.lineTo(width - padRight, hy);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+    }
+
+    // Advance Simulation by 1 Tick
+    function performMarketTick() {
+      const timeStr = getTimeStr();
+
+      // 1. Update TAIEX Index
+      const taiexDelta = Number(((Math.random() - 0.485) * 24).toFixed(2));
+      state.taiex.value = Number((state.taiex.value + taiexDelta).toFixed(2));
+      if (state.taiex.value > state.taiex.high) state.taiex.high = state.taiex.value;
+      if (state.taiex.value < state.taiex.low) state.taiex.low = state.taiex.value;
+      state.taiex.turnover = Number((state.taiex.turnover + Math.random() * 0.4).toFixed(1));
+      state.taiex.history.push({ time: timeStr, value: state.taiex.value });
+      if (state.taiex.history.length > 60) state.taiex.history.shift();
+
+      // 2. Update All Watchlist Stocks
+      let selectedFlashDir = 0;
+      state.stocks.forEach(stock => {
+        // Mean-reverting random walk around basePrice within realistic intraday range
+        const deviation = (stock.price - stock.basePrice) / stock.basePrice;
+        const upProb = 0.5 - deviation * 1.4;
+        const r = Math.random();
+        let step = 0;
+        if (r < upProb * 0.85) step = 1;
+        else if (r > 1 - (1 - upProb) * 0.85) step = -1;
+
+        if (step !== 0) {
+          const newPrice = Math.max(stock.tickSize, Number((stock.price + step * stock.tickSize).toFixed(2)));
+          if (newPrice !== stock.price) {
+            stock.price = newPrice;
+            if (stock.price > stock.high) stock.high = stock.price;
+            if (stock.price < stock.low) stock.low = stock.price;
+
+            stock.tickLog.unshift({
+              time: timeStr,
+              price: stock.price,
+              dir: step
+            });
+            if (stock.tickLog.length > 25) stock.tickLog.pop();
+
+            if (stock.ticker === state.selectedTicker) {
+              selectedFlashDir = step;
+            }
+          }
+        }
+
+        stock.history.push({ time: timeStr, value: stock.price });
+        if (stock.history.length > 60) stock.history.shift();
+      });
+
+      renderAll(selectedFlashDir);
+    }
+
+    // Master Render Function
+    function renderAll(flashDir = 0) {
+      renderWatchlist();
+      renderTaiexPanel();
+      renderSelectedStockPanel(flashDir);
+      renderValuationPanels();
+    }
+
+    // Select Stock Handler
+    window.selectStock = function(ticker) {
+      state.selectedTicker = ticker;
+      state.activeScenario = 'base';
+      updateScenarioButtons();
+      renderAll(0);
+    };
+
+    // Set Manual Price Handler (from Slider, Input, or Ladder Click)
+    window.setManualPrice = function(newVal) {
+      const stock = getSelectedStock();
+      const parsed = parseFloat(newVal);
+      if (isNaN(parsed) || parsed <= 0) return;
+
+      const rounded = Number(parsed.toFixed(2));
+      const dir = rounded > stock.price ? 1 : (rounded < stock.price ? -1 : 0);
+      stock.price = rounded;
+      if (stock.price > stock.high) stock.high = stock.price;
+      if (stock.price < stock.low) stock.low = stock.price;
+
+      const timeStr = getTimeStr();
+      stock.history.push({ time: timeStr, value: stock.price });
+      if (stock.history.length > 60) stock.history.shift();
+
+      if (dir !== 0) {
+        stock.tickLog.unshift({
+          time: timeStr,
+          price: stock.price,
+          dir
+        });
+        if (stock.tickLog.length > 25) stock.tickLog.pop();
+      }
+
+      renderAll(dir);
+    };
+
+    // Timer Loop Management
+    let simTimer = null;
+    function startSimulationLoop() {
+      if (simTimer) clearInterval(simTimer);
+      const intervalMs = Math.round(1300 / state.speed);
+      simTimer = setInterval(() => {
+        if (state.isRunning) {
+          performMarketTick();
+        }
+      }, intervalMs);
+    }
+
+    function updateScenarioButtons() {
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        if (btn.dataset.scenario === state.activeScenario) {
+          btn.className = 'scenario-btn px-2 py-1 rounded bg-cyan-600 text-white font-semibold transition cursor-pointer';
+        } else {
+          btn.className = 'scenario-btn px-2 py-1 rounded text-slate-400 hover:text-white transition cursor-pointer';
+        }
+      });
+    }
+
+    // Setup Canvas Hover Tooltips
+    function bindCanvasHover(canvasId, tooltipId, getSeriesFn, hoverKey) {
+      const canvas = document.getElementById(canvasId);
+      const tooltip = document.getElementById(tooltipId);
+
+      canvas.addEventListener('mousemove', e => {
+        const points = getSeriesFn();
+        if (!points || points.length < 2) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const plotW = rect.width - 70;
+        const ratio = Math.max(0, Math.min(1, (x - 12) / plotW));
+        const idx = Math.round(ratio * (points.length - 1));
+        state[hoverKey] = idx;
+
+        const pt = points[idx];
+        if (pt) {
+          tooltip.classList.remove('hidden');
+          tooltip.textContent = `${pt.time}  |  ${formatNum(pt.value, 2)}`;
+        }
+        if (hoverKey === 'hoverTaiexIdx') renderTaiexPanel();
+        else renderSelectedStockPanel(0);
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        state[hoverKey] = null;
+        tooltip.classList.add('hidden');
+        if (hoverKey === 'hoverTaiexIdx') renderTaiexPanel();
+        else renderSelectedStockPanel(0);
+      });
+    }
+
+    // Bind All UI Events
+    function initEventListeners() {
+      // Play / Pause Simulation
+      document.getElementById('toggleSimBtn').addEventListener('click', () => {
+        state.isRunning = !state.isRunning;
+        const btn = document.getElementById('toggleSimBtn');
+        const dot = document.getElementById('statusDot');
+        const text = document.getElementById('statusText');
+
+        if (state.isRunning) {
+          btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+          text.textContent = 'MARKET OPEN / LIVE TICK';
+        } else {
+          btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition cursor-pointer';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          text.textContent = 'SIMULATION PAUSED';
+        }
+      });
+
+      // Speed Selector Buttons
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.speed = Number(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(b => {
+            b.className = Number(b.dataset.speed) === state.speed
+              ? 'speed-btn px-2.5 py-1 rounded-md font-mono font-semibold bg-blue-600 text-white transition cursor-pointer'
+              : 'speed-btn px-2.5 py-1 rounded-md font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+          });
+          startSimulationLoop();
+        });
+      });
+
+      // Manual Tick Step
+      document.getElementById('stepTickBtn').addEventListener('click', () => {
+        performMarketTick();
+      });
+
+      // Color Convention Toggle
+      document.getElementById('colorModeBtn').addEventListener('click', () => {
+        state.twColorConvention = !state.twColorConvention;
+        const dot = document.getElementById('colorBadgeDot');
+        const label = document.getElementById('colorModeLabel');
+        if (state.twColorConvention) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+          label.textContent = 'TW Color (▲Red)';
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          label.textContent = 'US Color (▲Green)';
+        }
+        renderAll(0);
+      });
+
+      // Watchlist Search
+      document.getElementById('watchlistSearch').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        renderWatchlist();
+      });
+
+      // Manual Price Slider & Input
+      document.getElementById('manualPriceSlider').addEventListener('input', e => {
+        setManualPrice(e.target.value);
+      });
+
+      document.getElementById('manualPriceInput').addEventListener('change', e => {
+        setManualPrice(e.target.value);
+      });
+
+      document.getElementById('resetPriceBtn').addEventListener('click', () => {
+        const stock = getSelectedStock();
+        setManualPrice(stock.basePrice);
+      });
+
+      // Editable 2025 Actual EPS
+      document.getElementById('eps2025Input').addEventListener('input', e => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          const stock = getSelectedStock();
+          stock.eps2025 = val;
+          renderWatchlist();
+          renderSelectedStockPanel(0);
+          renderValuationPanels();
+        }
+      });
+
+      // Editable 2026 Forecast EPS
+      document.getElementById('eps2026Input').addEventListener('input', e => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          const stock = getSelectedStock();
+          stock.eps2026 = val;
+          renderWatchlist();
+          renderSelectedStockPanel(0);
+          renderValuationPanels();
+        }
+      });
+
+      // Forecast Scenario Presets (Bear / Base / Bull)
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const scenario = btn.dataset.scenario;
+          state.activeScenario = scenario;
+          updateScenarioButtons();
+
+          const stock = getSelectedStock();
+          const mult = scenario === 'bear' ? 0.85 : (scenario === 'bull' ? 1.15 : 1.00);
+          stock.eps2026 = Number((stock.eps2026Base * mult).toFixed(2));
+          renderAll(0);
+        });
+      });
+
+      // Ladder Step Size Multiplier
+      document.getElementById('ladderStepMultiplier').addEventListener('change', e => {
+        state.ladderStepMultiplier = Number(e.target.value);
+        renderValuationPanels();
+      });
+
+      // Add Custom Stock Modal Controls
+      const modal = document.getElementById('addStockModal');
+      const errBox = document.getElementById('modalErrorMsg');
+
+      document.getElementById('openAddModalBtn').addEventListener('click', () => {
+        errBox.classList.add('hidden');
+        modal.classList.remove('hidden');
+      });
+
+      const closeModal = () => modal.classList.add('hidden');
+      document.getElementById('closeAddModalBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelAddModalBtn').addEventListener('click', closeModal);
+
+      document.getElementById('addStockForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const ticker = document.getElementById('newTicker').value.trim().toUpperCase();
+        const name = document.getElementById('newName').value.trim();
+        const price = parseFloat(document.getElementById('newPrice').value);
+        const eps2025 = parseFloat(document.getElementById('newEps2025').value);
+        const eps2026 = parseFloat(document.getElementById('newEps2026').value);
+
+        if (state.stocks.some(s => s.ticker === ticker)) {
+          errBox.textContent = `Ticker "${ticker}" already exists in your watchlist.`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const tickSize = getTwseTickSize(price);
+        const timeStr = getTimeStr();
+        const history = Array.from({ length: 25 }, (_, i) => ({
+          time: timeStr,
+          value: price
+        }));
+
+        state.stocks.unshift({
+          ticker,
+          name,
+          basePrice: price,
+          price,
+          high: price,
+          low: price,
+          eps2025,
+          eps2026Base: eps2026,
+          eps2026,
+          tickSize,
+          history,
+          tickLog: [{ time: timeStr, price, dir: 0 }]
+        });
+
+        state.selectedTicker = ticker;
+        document.getElementById('addStockForm').reset();
+        closeModal();
+        renderAll(0);
+      });
+
+      // Canvas Crosshair Tooltips
+      bindCanvasHover('taiexCanvas', 'taiexTooltip', () => state.taiex.history, 'hoverTaiexIdx');
+      bindCanvasHover('stockCanvas', 'stockTooltip', () => getSelectedStock().history, 'hoverStockIdx');
+
+      // Window Resize Redraw
+      window.addEventListener('resize', () => {
+        renderTaiexPanel();
+        renderSelectedStockPanel(0);
+      });
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      seedHistory();
+      initEventListeners();
+      renderAll(0);
+      startSimulationLoop();
+    });
+  </script>
+</body>
+</html>
